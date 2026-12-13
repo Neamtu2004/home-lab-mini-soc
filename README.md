@@ -1,174 +1,163 @@
-# Home Lab Mini-SOC
+# 🛡️ Home Lab Mini-SOC
 
-Home lab pentru învățare și testare: Wazuh colectează și analizează evenimente, n8n automatizează răspunsul, iar Telegram trimite notificări.
+<div align="center">
 
-## Arhitectură
+**De la alertă la răspuns automat — un SOC de laborator construit cu Wazuh, n8n și Telegram.**
 
-```text
-Windows endpoint (Wazuh agent)
-          │ evenimente de securitate
-          ▼
-Wazuh manager (Docker în WSL)
-   ├─ reguli locale, inclusiv detecția brute force
-   ├─ Active Response: blocare temporară prin Windows Firewall
-   └─ integrarea custom-n8n trimite alerta prin HTTP POST
-          ▼
-n8n (Docker în WSL)
-   ├─ webhook autentificat
-   ├─ formatarea alertei și deduplicare
-   ├─ verificare VirusTotal pentru IP-uri publice
-   └─ ramificație pentru alertele fără IP public
-          ▼
-Telegram
+![Platformă](https://img.shields.io/badge/platform-Windows%20%2B%20WSL2-0078D4?logo=windows&logoColor=white)
+![SIEM](https://img.shields.io/badge/SIEM-Wazuh-005571)
+![SOAR](https://img.shields.io/badge/automation-n8n-EA4B71)
+![Stare](https://img.shields.io/badge/status-lab%20verified-2ea44f)
+![Licență](https://img.shields.io/badge/license-not%20specified-lightgrey)
 
-Suricata rulează separat pe Windows ca senzor de rețea.
+</div>
+
+> Un mini SOC educațional care detectează evenimente Windows, îmbogățește alertele cu informații VirusTotal, notifică prin Telegram și blochează temporar IP-urile sursă pentru alertele de brute force.
+
+## 📚 Cuprins
+
+- [Despre proiect](#-despre-proiect)
+- [Arhitectură](#-arhitectură)
+- [Funcționalități](#-funcționalități)
+- [Tehnologii](#-tehnologii)
+- [Instalare și utilizare](#-instalare-și-utilizare)
+- [Testare](#-testare)
+- [Capturi și demo](#-capturi-și-demo)
+- [Securitate](#-securitate)
+- [Contribuții](#-contribuții)
+- [Licență](#-licență)
+
+## 🎯 Despre proiect
+
+Home Lab Mini-SOC leagă monitorizarea endpoint-ului de răspunsul automat. Wazuh colectează și analizează evenimentele Windows, iar n8n primește alertele printr-un webhook autentificat și le trimite în Telegram. Când alerta conține un IP public, n8n cere detalii de reputație de la VirusTotal și le atașează notificării.
+
+Proiectul a fost construit pentru învățare și testare într-un mediu controlat. Scopul lui este să arate clar cum pot colabora un SIEM, o automatizare SOAR și un serviciu de threat intelligence.
+
+## 🗺️ Arhitectură
+
+```mermaid
+flowchart LR
+  subgraph EP["Endpoint Windows"]
+    AGENT["Wazuh Agent"]
+    FW["Windows Firewall<br/>blocare temporară"]
+  end
+
+  subgraph STACK["WSL 2 + Docker"]
+    WM["Wazuh Manager<br/>reguli și alerte"]
+    WH["n8n Webhook<br/>autentificare"]
+    DEDUP["Formatare<br/>și deduplicare"]
+    CHECK{"IP public?"}
+    VT["VirusTotal API v3"]
+    TGVT["Telegram<br/>alertă + reputație IP"]
+    TG["Telegram<br/>alertă"]
+  end
+
+  AGENT -->|"evenimente Windows"| WM
+  WM -->|"HTTP POST"| WH
+  WH --> DEDUP --> CHECK
+  CHECK -->|"Da"| VT --> TGVT
+  CHECK -->|"Nu: IP privat sau lipsă"| TG
+  WM -.->|"Active Response · regula 100100 · 300 s"| FW
+
+  SURICATA["Suricata IDS<br/>senzor separat pe Windows"]
 ```
 
-Fluxul principal este **Wazuh → n8n → Telegram**. Pentru alertele cu IP public, n8n interoghează VirusTotal API v3 și include rezultatele în mesaj. IP-urile private și loopback nu sunt trimise la VirusTotal. Active Response este configurat să blocheze IP-ul sursă prin Windows Firewall timp de 300 de secunde; în laborator, blocarea și expirarea ei au fost verificate.
+**Fluxul unei alerte:** eveniment Windows → regulă Wazuh → webhook n8n → deduplicare și verificarea IP-ului → VirusTotal, dacă IP-ul este public → mesaj Telegram.
 
-## Componente
+## ✨ Funcționalități
 
-| Componentă | Rol |
+- **Detecție brute force:** regula locală Wazuh `100100` corelează 5 autentificări eșuate pentru același cont într-un interval de 180 de secunde.
+- **Blocare automată:** Wazuh Active Response folosește Windows Firewall pentru a bloca IP-ul sursă timp de 300 de secunde. Blocarea și expirarea ei au fost verificate în laborator.
+- **Notificări clare:** Telegram primește regula, severitatea, detaliile MITRE ATT&CK, agentul, utilizatorul, IP-ul sursă și ora evenimentului.
+- **Îmbogățire VirusTotal:** n8n interoghează API-ul VirusTotal v3 pentru IP-uri publice și adaugă statistici de analiză și reputație.
+- **Rutare după tipul IP-ului:** IP-urile private, loopback sau lipsă ocolesc VirusTotal și urmează ramura normală de notificare.
+- **Reducerea alertelor duplicate:** n8n creează o cheie de deduplicare pe baza alertei și a unei ferestre de 5 minute.
+- **Administrare rapidă:** scripturile PowerShell pornesc și opresc stack-urile Wazuh și n8n din WSL, plus Suricata pe Windows.
+
+## 🧰 Tehnologii
+
+| Tehnologie | Utilizare |
 | --- | --- |
-| Wazuh agent și manager | Colectare de evenimente Windows și evaluarea regulilor |
-| Wazuh Active Response | Blocarea temporară a IP-ului pentru alerta de brute force |
-| n8n | Webhook, transformarea alertei, deduplicare și ramificarea după IP |
-| VirusTotal | Îmbogățirea alertelor care conțin un IP public |
-| Telegram | Livrarea notificărilor |
-| Suricata | Senzor IDS pentru traficul de rețea |
-| PowerShell | Scripturi locale pentru pornirea și oprirea mediului |
+| [Wazuh](https://wazuh.com/) | SIEM, reguli de detecție și Active Response |
+| [n8n](https://n8n.io/) | Webhook, transformarea alertelor și automatizare SOAR |
+| [VirusTotal API v3](https://docs.virustotal.com/reference/overview) | Reputația IP-urilor publice |
+| [Telegram Bot API](https://core.telegram.org/bots/api) | Livrarea notificărilor |
+| Docker Compose + WSL 2 | Rularea managerului Wazuh și a n8n |
+| Windows PowerShell | Scripturi de pornire și oprire |
+| Suricata + Npcap | Senzor IDS pentru traficul de rețea |
 
-Scanarea Microsoft Defender nu face parte din proiect.
+## 🚀 Instalare și utilizare
 
-## Structura acestui repository
+### Cerințe
 
-- `Start-HomeLabMiniSOC.ps1` — pornește Docker Desktop, stack-urile Wazuh și n8n din WSL și Suricata.
-- `Stop-HomeLabMiniSOC.ps1` — oprește containerele și Suricata fără să șteargă volumele Docker.
-- `.gitignore` — exclude loguri, backup-uri, configurații locale și materiale fără legătură cu acest proiect.
-
-Configurațiile Wazuh și workflow-ul n8n sunt instalate separat pe calculator și nu sunt incluse aici. Nu publica exporturi sau copii de configurare înainte să elimini tokenuri, chei API, URL-uri private și date despre rețeaua locală.
-
-## Cerințe pentru mediul original
-
-- Windows 10/11 cu PowerShell și WSL 2.
-- O distribuție Linux în WSL cu Docker disponibil prin Docker Desktop.
+- Windows 10/11, PowerShell și WSL 2.
+- Docker Desktop cu integrarea WSL activată.
 - Wazuh Docker single-node în `~/wazuh-docker/single-node`.
 - n8n în `~/n8n-soar`, conectat la rețeaua Docker folosită de Wazuh.
-- Wazuh agent pe endpoint-ul Windows.
+- Wazuh agent instalat pe endpoint-ul Windows.
 - Suricata și Npcap instalate în Windows.
-- Credențiale configurate local pentru Telegram, VirusTotal și autentificarea webhook-ului Wazuh–n8n.
+- Credențiale configurate local pentru Telegram, VirusTotal și autentificarea webhook-ului.
 
-Lansatorul folosește căile locale implicite `C:\Program Files\Suricata` și folderele WSL de mai sus. Înainte de utilizare pe alt calculator, verifică valorile din partea de sus a `Start-HomeLabMiniSOC.ps1`, în special calea Suricata și identificatorul interfeței de rețea Npcap (`$suricataInterface`). Acesta este specific calculatorului pe care a fost creat scriptul.
+### Pornire
 
-## Pornirea și oprirea laboratorului
-
-Deschide PowerShell în folderul repository-ului:
+Deschide PowerShell în folderul repository-ului și pornește stack-ul:
 
 ```powershell
-Set-Location "$HOME\OneDrive\Documents\ChatGPT\soc"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PWD/Start-HomeLabMiniSOC.ps1"
 ```
 
-Pornește mediul:
+Windows poate cere confirmare UAC pentru pornirea Suricata.
+
+### Oprire
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Start-HomeLabMiniSOC.ps1
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PWD/Stop-HomeLabMiniSOC.ps1"
 ```
 
-Windows poate cere confirmare UAC pentru pornirea Suricata. Oprește mediul cu:
+Scriptul de oprire păstrează containerele și volumele Docker. Nu folosi `docker compose down -v` dacă vrei să păstrezi datele n8n și ale laboratorului.
 
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Stop-HomeLabMiniSOC.ps1
-```
+### Configurații care trebuie completate local
 
-Oprirea păstrează containerele și volumele Docker. Nu folosi `docker compose down -v` dacă vrei să păstrezi datele n8n și ale laboratorului.
+Acest repository conține documentația și scripturile de administrare. Configurațiile Wazuh, workflow-ul n8n și credențialele sunt păstrate separat în mediul de laborator și **nu sunt incluse**.
 
-## Configurare logică
+Pentru a recrea proiectul, configurează local integrarea Wazuh `custom-n8n`, webhook-ul n8n, nodurile Telegram și VirusTotal și Active Response. Nu copia valori secrete din capturi sau fișiere în GitHub.
 
-1. Configurează Wazuh agentul să colecteze jurnalele relevante din Windows Security.
-2. Configurează regulile locale Wazuh și testează-le cu evenimente controlate în laborator.
-3. Configurează integrarea Wazuh `custom-n8n` cu URL-ul de producție al webhook-ului și aceeași cheie secretă folosită la autentificarea webhook-ului.
-4. În n8n, păstrează tokenurile în **Credentials**, nu în expresii sau fișiere exportate.
-5. Configurează workflow-ul să formeze o cheie de deduplicare și să nu trimită din nou alerte repetate în intervalul ales.
-6. Pentru IP-uri publice, folosește VirusTotal API v3 și adaugă statisticile în mesajul Telegram. IP-urile private/loopback trebuie să evite interogarea VirusTotal.
-7. Configurează Active Response Wazuh pentru Windows Firewall și verifică în laborator atât blocarea, cât și eliminarea blocării după 300 de secunde.
+## 🧪 Testare
 
-## Testare sigură
+- Testează workflow-ul n8n cu un payload mock care conține IP-ul public `8.8.8.8` pentru a verifica ramura VirusTotal.
+- Folosește un utilizator de test și evenimente controlate în rețeaua proprie pentru a verifica regula `100100`.
+- Confirmă în Wazuh alerta, în n8n execuția workflow-ului și în Telegram mesajul primit.
+- Confirmă în Windows Firewall blocarea IP-ului sursă și expirarea ei după 300 de secunde.
+- Nu testa blocarea pe IP-ul propriu sau pe sisteme din afara laboratorului.
 
-- Folosește un endpoint și conturi de test în rețeaua proprie.
-- Pentru testarea nodului VirusTotal, folosește un payload mock cu un IP public cunoscut, de exemplu `8.8.8.8`; nu crea trafic de atac către sisteme externe.
-- Verifică execuția în n8n, alerta în Wazuh și mesajul în Telegram.
-- Pentru Active Response, confirmă regula Windows Firewall și verifică faptul că expiră după 300 de secunde.
-- Nu testa blocarea pe IP-ul propriu sau pe un IP de care depinde conexiunea ta.
+## 📸 Capturi și demo
 
-## Secrete și confidențialitate
+<!-- Adaugă capturi anonimizate în docs/images/ și activează imaginile de mai jos când sunt pregătite. -->
+<!-- ![Workflow-ul n8n](docs/images/n8n-workflow.png) -->
+<!-- ![Alertă Telegram cu rezultate VirusTotal](docs/images/telegram-alert.png) -->
+<!-- Înregistrare demo: docs/media/home-lab-mini-soc-demo.gif -->
 
-Nu adăuga în GitHub:
+## 🔐 Securitate
 
-- tokenul botului Telegram sau Chat ID-uri personale;
-- cheia API VirusTotal;
-- valoarea Header Auth / `api_key` folosită între Wazuh și n8n;
-- exporturi n8n care conțin URL-uri webhook reale, identificatori interni ori date de execuție;
-- `ossec.conf`, backup-uri, jurnale Windows/Suricata, fișiere `.wfw`, capturi de trafic sau adrese IP private;
-- identificatori de interfață, nume de utilizator sau alte detalii locale fără să le anonimizezi.
+- Ține tokenul Telegram, cheia VirusTotal și valoarea Header Auth în Credentials sau într-un manager de secrete.
+- Nu publica exporturi n8n cu URL-uri webhook reale, date de execuție sau referințe interne.
+- Nu publica `ossec.conf`, backup-uri, jurnale, fișiere `.wfw`, capturi de trafic sau adrese IP private.
+- Verifică fiecare commit înainte de push. `.gitignore` ajută, dar nu detectează orice secret.
+- Scriptul de pornire are valori specifice calculatorului original, inclusiv identificatorul interfeței Npcap. Adaptează-l înainte să îl folosești pe alt sistem.
+- Active Response poate întrerupe conexiuni; proiectul este pentru laborator, nu pentru deployment direct în producție.
 
-Fișierul `.gitignore` exclude materialele locale cunoscute, dar nu detectează orice secret. Verifică manual lista fișierelor și conținutul staged înainte de fiecare commit. Dacă un secret ajunge într-un repository public, ștergerea commitului nu îl invalidează: rotește cheia sau tokenul.
+## 🤝 Contribuții
 
-## Publicare pe GitHub
+Ideile și îmbunătățirile sunt binevenite. Deschide un Issue pentru o sugestie sau un Pull Request cu modificarea propusă. Nu include secrete, date reale de securitate sau informații private despre rețea.
 
-Începe cu un repository **Private**; îl poți face public după ce ai verificat conținutul.
+## 📄 Licență
 
-### 1. Creează repository-ul
+Repository-ul nu declară momentan o licență. Până la adăugarea uneia, reutilizarea și redistribuirea codului nu sunt acordate explicit.
 
-Pe GitHub, apasă **New repository**, alege un nume precum `home-lab-mini-soc` și selectează **Private**. Nu bifa adăugarea automată de README, `.gitignore` sau licență; folderul local le conține deja și este inițializat cu Git.
+---
 
-### 2. Verifică Git și fișierele
+<div align="center">
 
-În PowerShell, din folderul proiectului:
+**Construit și testat într-un home lab — pentru învățare practică în securitate cibernetică.**
 
-```powershell
-git --version
-git status --short --branch
-```
-
-Adaugă numai fișierele proiectului care sunt pregătite pentru publicare:
-
-```powershell
-git add README.md .gitignore Start-HomeLabMiniSOC.ps1 Stop-HomeLabMiniSOC.ps1
-git diff --cached --name-only
-git diff --cached --check
-git diff --cached
-```
-
-Oprește-te și scoate orice fișier care conține date private sau secrete. Lista staged trebuie să conțină doar README-ul, `.gitignore` și cele două scripturi PowerShell.
-
-### 3. Creează primul commit
-
-```powershell
-git branch -M main
-git commit -m "Add Home Lab Mini-SOC documentation and launchers"
-```
-
-### 4. Leagă repository-ul GitHub și publică
-
-Înlocuiește `<USERNAME>` cu numele tău GitHub:
-
-```powershell
-git remote add origin https://github.com/<USERNAME>/home-lab-mini-soc.git
-git push -u origin main
-```
-
-GitHub îți va cere autentificare prin browser sau credential manager. Nu pune un Personal Access Token în comanda remote sau în fișiere.
-
-La următoarele modificări:
-
-```powershell
-git status
-git add README.md .gitignore Start-HomeLabMiniSOC.ps1 Stop-HomeLabMiniSOC.ps1
-git diff --cached
-git commit -m "Describe the change"
-git push
-```
-
-## Limitări
-
-Acesta este un proiect educațional, single-node, configurat pentru un anumit laborator. Lansatoarele nu instalează automat Wazuh, n8n, Suricata sau credențialele lor. Adaptează căile și interfața de rețea înainte să le folosești pe alt sistem. Active Response poate întrerupe conexiuni; testează-l numai într-un mediu controlat.
+</div>
