@@ -1,0 +1,33 @@
+# Runtime logs, backups and local machine configuration
+/backups/
+/logs/
+/suricata-stage/
+*.bak
+*.wfw
+*.log
+*.pcap
+*.pcapng
+
+# Unrelated files in the local workspace
+/ActivityLifecycleDemo/
+/Raport_*.docx
+/word_qa/
+
+# Credentials and private key material
+.env
+.env.*
+!.env.example
+**/credentials.json
+**/*credential*.json
+**/*secret*
+**/*token*
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Local editor and OS files
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
