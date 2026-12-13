@@ -88,31 +88,7 @@ flowchart LR
 Setul are **25 de reguli locale**, iar integrarea `custom-n8n` este configurată să le trimită către n8n:
 
 ```text
-100001
-100100
-100101
-100102
-100103
-100104
-100105
-100106
-100107
-100108
-100109
-100110
-100112
-100113
-100114
-100115
-100116
-100117
-100118
-100119
-100120
-100121
-100122
-100124
-100125
+100100:100125
 ```
 
 Exemple din set:
