@@ -2,7 +2,7 @@
 
 <div align="center">
 
-**De la alertă la răspuns automat — un SOC de laborator construit cu Wazuh, n8n și Telegram.**
+**De la telemetrie Windows și Linux la detecție, threat intelligence și răspuns automat.**
 
 ![Platformă](https://img.shields.io/badge/platform-Windows%20%2B%20WSL2-0078D4?logo=windows&logoColor=white)
 ![SIEM](https://img.shields.io/badge/SIEM-Wazuh-005571)
@@ -13,7 +13,7 @@
 
 </div>
 
-> Un mini SOC educațional care detectează evenimente Windows, îmbogățește alertele cu informații VirusTotal, notifică prin Telegram și blochează temporar IP-urile sursă pentru alertele de brute force.
+> Un mini SOC educațional care colectează telemetrie de la endpoint-uri Windows și Linux, analizează evenimente Suricata, îmbogățește alertele cu VirusTotal, notifică prin Telegram și blochează temporar IP-urile sursă pentru alertele de brute force.
 
 ## 📚 Cuprins
 
@@ -31,7 +31,7 @@
 
 ## 🎯 Despre proiect
 
-Home Lab Mini-SOC leagă monitorizarea endpoint-ului de răspunsul automat. Wazuh colectează și analizează evenimentele Windows printr-un set de **25 de reguli custom**, iar integrarea `custom-n8n` trimite alertele către un webhook autentificat. n8n le deduplichează, le trimite în Telegram și, pentru IP-urile publice, adaugă detalii de reputație de la VirusTotal.
+Home Lab Mini-SOC leagă monitorizarea endpoint-urilor Windows și Linux de răspunsul automat. Wazuh colectează jurnale Windows, Linux și evenimente Suricata. Pe endpoint-ul Windows, un set de **25 de reguli custom** detectează scenarii de securitate, iar integrarea `custom-n8n` trimite alertele către un webhook autentificat; n8n le deduplichează, le trimite în Telegram și, pentru IP-urile publice, adaugă detalii de reputație de la VirusTotal.
 
 Proiectul a fost construit pentru învățare și testare într-un mediu controlat. Scopul lui este să arate clar cum pot colabora un SIEM, o automatizare SOAR și un serviciu de threat intelligence.
 
@@ -41,8 +41,11 @@ Proiectul a fost construit pentru învățare și testare într-un mediu control
 flowchart LR
   subgraph EP["Endpoint Windows"]
     AGENT["Wazuh Agent"]
+    SURICATA["Suricata IDS<br/>evenimente colectate de agent"]
     FW["Windows Firewall<br/>blocare temporară"]
   end
+
+  LINUX["Endpoint Linux<br/>Wazuh Agent"]
 
   subgraph STACK["WSL 2 + Docker"]
     WM["Wazuh Manager<br/>reguli și alerte"]
@@ -55,20 +58,23 @@ flowchart LR
   end
 
   AGENT -->|"evenimente Windows"| WM
+  SURICATA -->|"loguri IDS"| AGENT
+  LINUX -->|"jurnale Linux"| WM
   WM -->|"HTTP POST"| WH
   WH --> DEDUP --> CHECK
   CHECK -->|"Da"| VT --> TGVT
   CHECK -->|"Nu: IP privat sau lipsă"| TG
   WM -.->|"Active Response · regula 100100 · 300 s"| FW
 
-  SURICATA["Suricata IDS<br/>senzor separat pe Windows"]
 ```
 
 **Fluxul unei alerte:** eveniment Windows → regulă Wazuh → webhook n8n → deduplicare și verificarea IP-ului → VirusTotal, dacă IP-ul este public → mesaj Telegram.
 
 ## ✨ Funcționalități
 
-- **25 de reguli custom Wazuh:** acoperă scenarii de securitate Windows, inclusiv autentificări eșuate și activitatea task-urilor programate.
+- **Agenți Windows și Linux:** Wazuh colectează telemetrie de la ambele sisteme de operare.
+- **Suricata integrată:** evenimentele IDS de pe Windows sunt colectate de agent și ajung în Wazuh.
+- **25 de reguli custom Wazuh:** acoperă scenarii de securitate, inclusiv autentificări eșuate și activitatea task-urilor programate.
 - **Detecție brute force:** regula locală Wazuh `100100` corelează 5 autentificări eșuate pentru același cont într-un interval de 180 de secunde.
 - **Blocare automată:** Wazuh Active Response folosește Windows Firewall pentru a bloca IP-ul sursă timp de 300 de secunde. Blocarea și expirarea ei au fost verificate în laborator.
 - **Notificări clare:** Telegram primește regula, severitatea, detaliile MITRE ATT&CK, agentul, utilizatorul, IP-ul sursă și ora evenimentului.
@@ -83,8 +89,28 @@ Setul are **25 de reguli locale**, iar integrarea `custom-n8n` este configurată
 
 ```text
 100001
-100100–100110
-100112–100122
+100100
+100101
+100102
+100103
+100104
+100105
+100106
+100107
+100108
+100109
+100110
+100112
+100113
+100114
+100115
+100116
+100117
+100118
+100119
+100120
+100121
+100122
 100124
 100125
 ```
@@ -104,13 +130,13 @@ Regulile includ metadate MITRE ATT&CK acolo unde au fost definite. Configurația
 
 | Tehnologie | Utilizare |
 | --- | --- |
-| [Wazuh](https://wazuh.com/) | SIEM, reguli de detecție și Active Response |
+| [Wazuh](https://wazuh.com/) | SIEM, agenți Windows/Linux, reguli de detecție și Active Response |
 | [n8n](https://n8n.io/) | Webhook, transformarea alertelor și automatizare SOAR |
 | [VirusTotal API v3](https://docs.virustotal.com/reference/overview) | Reputația IP-urilor publice |
 | [Telegram Bot API](https://core.telegram.org/bots/api) | Livrarea notificărilor |
 | Docker Compose + WSL 2 | Rularea managerului Wazuh și a n8n |
 | Windows PowerShell | Scripturi de pornire și oprire |
-| Suricata + Npcap | Senzor IDS pentru traficul de rețea |
+| Suricata + Npcap | IDS pe Windows; evenimentele sunt colectate de Wazuh agent |
 
 ## 🚀 Instalare și utilizare
 
@@ -120,7 +146,7 @@ Regulile includ metadate MITRE ATT&CK acolo unde au fost definite. Configurația
 - Docker Desktop cu integrarea WSL activată.
 - Wazuh Docker single-node în `~/wazuh-docker/single-node`.
 - n8n în `~/n8n-soar`, conectat la rețeaua Docker folosită de Wazuh.
-- Wazuh agent instalat pe endpoint-ul Windows.
+- Wazuh agent instalat și conectat pe endpoint-urile Windows și Linux.
 - Suricata și Npcap instalate în Windows.
 - Credențiale configurate local pentru Telegram, VirusTotal și autentificarea webhook-ului.
 
@@ -147,6 +173,10 @@ Scriptul de oprire păstrează containerele și volumele Docker. Nu folosi `dock
 Acest repository conține documentația și scripturile de administrare. Configurațiile Wazuh, workflow-ul n8n și credențialele sunt păstrate separat în mediul de laborator și **nu sunt incluse**.
 
 Pentru a recrea proiectul, configurează local integrarea Wazuh `custom-n8n`, webhook-ul n8n, nodurile Telegram și VirusTotal și Active Response. Nu copia valori secrete din capturi sau fișiere în GitHub.
+
+### În afara scopului
+
+FIM nu este prezentat ca funcționalitate verificată. Simulările Atomic Red Team, Discord, MISP și scanarea Microsoft Defender sunt în afara scopului proiectului.
 
 ## 🧪 Testare
 
