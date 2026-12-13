@@ -6,7 +6,7 @@ $ErrorActionPreference = 'Stop'
 $dockerDesktopExe = Join-Path $env:ProgramFiles 'Docker\Docker\Docker Desktop.exe'
 $suricataExe = 'C:\Program Files\Suricata\suricata.exe'
 $suricataConfig = 'C:\Program Files\Suricata\suricata.yaml'
-$suricataInterface = '\Device\NPF_{9AB70E14-F592-4309-9FBD-A75137A7DF1B}'
+$suricataInterface = ''
 
 Write-Host 'Pornesc Home Lab Mini-SOC...' -ForegroundColor Cyan
 
