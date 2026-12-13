@@ -115,14 +115,35 @@ Setul are **25 de reguli locale**, iar integrarea `custom-n8n` este configurată
 100125
 ```
 
-Exemple din set:
+Descrierile de mai jos rezumă ce caută regulile configurate; includerea unei reguli în listă nu înseamnă că a fost testată individual.
 
-| ID | Scenariu detectat |
-| --- | --- |
-| `100100` | Posibil brute force: 5 autentificări eșuate pentru același cont în 180 de secunde |
-| `100101` | Posibil password spraying: autentificări eșuate pe conturi diferite |
-| `100110` | Crearea unui task programat Windows |
-| `100121` | Ștergerea sau modificarea unui task programat Windows |
+| ID | Nivel | Scenariu detectat |
+| --- | ---: | --- |
+| `100001` | 5 | Test SSH: autentificare eșuată de la IP-ul `1.1.1.1` |
+| `100100` | 10 | Posibil brute force: 5 autentificări eșuate pentru același cont în 180 de secunde |
+| `100101` | 10 | Posibil password spraying: autentificări eșuate pentru conturi diferite în 120 de secunde |
+| `100102` | 12 | Un utilizator a fost adăugat în grupul local Administrators |
+| `100103` | 10 | A fost creat un cont Windows nou |
+| `100104` | 10 | A fost activat un cont Windows dezactivat |
+| `100105` | 10 | A fost șters un cont Windows |
+| `100106` | 10 | A fost încercată resetarea parolei unui cont Windows |
+| `100107` | 10 | A fost încercată schimbarea parolei unui cont Windows |
+| `100108` | 10 | A fost modificată politica Windows de auditare |
+| `100109` | 10 | A fost instalat un serviciu Windows nou |
+| `100110` | 10 | A fost creat un task programat Windows |
+| `100112` | 12 | A fost dezactivată protecția în timp real Windows Defender |
+| `100113` | 12 | A fost dezactivat Windows Defender Firewall |
+| `100114` | 10 | Bloc PowerShell suspect: posibilă obfuscare, descărcare de conținut sau indicator de bypass AMSI |
+| `100115` | 12 | A fost detectat acces suspect al unui proces la LSASS |
+| `100116` | 5 | Au fost folosite credențiale explicite; necesită analizarea contului, procesului și țintei |
+| `100117` | 5 | Autentificare RDP reușită; necesită analizarea contului și sursei |
+| `100118` | 5 | Autentificare RDP eșuată; corelează eșecurile repetate pentru posibile încercări de ghicire a parolei |
+| `100119` | 10 | Sysmon: linie de comandă PowerShell suspectă |
+| `100120` | 8 | Sysmon: a fost modificată o valoare dintr-o cheie Registry Run Windows |
+| `100121` | 8 | A fost șters sau modificat un task programat Windows |
+| `100122` | 7 | A fost adăugată o regulă Windows Firewall; trebuie verificate programul, porturile, acțiunea și autorul |
+| `100124` | 10 | Sysmon: o aplicație Office a pornit un interpretor de comenzi sau scripturi |
+| `100125` | 7 | Sysmon: un script sau utilitar a inițiat o conexiune de ieșire către porturi web |
 
 Regulile includ metadate MITRE ATT&CK acolo unde au fost definite. Configurația completă a regulilor rămâne în mediul local și nu este publicată în acest repository.
 
