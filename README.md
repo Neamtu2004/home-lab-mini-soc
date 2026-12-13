@@ -7,6 +7,7 @@
 ![Platformă](https://img.shields.io/badge/platform-Windows%20%2B%20WSL2-0078D4?logo=windows&logoColor=white)
 ![SIEM](https://img.shields.io/badge/SIEM-Wazuh-005571)
 ![SOAR](https://img.shields.io/badge/automation-n8n-EA4B71)
+![Reguli custom](https://img.shields.io/badge/Wazuh%20custom%20rules-25-005571)
 ![Stare](https://img.shields.io/badge/status-lab%20verified-2ea44f)
 ![Licență](https://img.shields.io/badge/license-not%20specified-lightgrey)
 
@@ -19,6 +20,7 @@
 - [Despre proiect](#-despre-proiect)
 - [Arhitectură](#-arhitectură)
 - [Funcționalități](#-funcționalități)
+- [Reguli custom Wazuh](#-reguli-custom-wazuh)
 - [Tehnologii](#-tehnologii)
 - [Instalare și utilizare](#-instalare-și-utilizare)
 - [Testare](#-testare)
@@ -29,7 +31,7 @@
 
 ## 🎯 Despre proiect
 
-Home Lab Mini-SOC leagă monitorizarea endpoint-ului de răspunsul automat. Wazuh colectează și analizează evenimentele Windows, iar n8n primește alertele printr-un webhook autentificat și le trimite în Telegram. Când alerta conține un IP public, n8n cere detalii de reputație de la VirusTotal și le atașează notificării.
+Home Lab Mini-SOC leagă monitorizarea endpoint-ului de răspunsul automat. Wazuh colectează și analizează evenimentele Windows printr-un set de **25 de reguli custom**, iar integrarea `custom-n8n` trimite alertele către un webhook autentificat. n8n le deduplichează, le trimite în Telegram și, pentru IP-urile publice, adaugă detalii de reputație de la VirusTotal.
 
 Proiectul a fost construit pentru învățare și testare într-un mediu controlat. Scopul lui este să arate clar cum pot colabora un SIEM, o automatizare SOAR și un serviciu de threat intelligence.
 
@@ -66,6 +68,7 @@ flowchart LR
 
 ## ✨ Funcționalități
 
+- **25 de reguli custom Wazuh:** acoperă scenarii de securitate Windows, inclusiv autentificări eșuate și activitatea task-urilor programate.
 - **Detecție brute force:** regula locală Wazuh `100100` corelează 5 autentificări eșuate pentru același cont într-un interval de 180 de secunde.
 - **Blocare automată:** Wazuh Active Response folosește Windows Firewall pentru a bloca IP-ul sursă timp de 300 de secunde. Blocarea și expirarea ei au fost verificate în laborator.
 - **Notificări clare:** Telegram primește regula, severitatea, detaliile MITRE ATT&CK, agentul, utilizatorul, IP-ul sursă și ora evenimentului.
@@ -73,6 +76,29 @@ flowchart LR
 - **Rutare după tipul IP-ului:** IP-urile private, loopback sau lipsă ocolesc VirusTotal și urmează ramura normală de notificare.
 - **Reducerea alertelor duplicate:** n8n creează o cheie de deduplicare pe baza alertei și a unei ferestre de 5 minute.
 - **Administrare rapidă:** scripturile PowerShell pornesc și opresc stack-urile Wazuh și n8n din WSL, plus Suricata pe Windows.
+
+## 🧩 Reguli custom Wazuh
+
+Setul are **25 de reguli locale**, iar integrarea `custom-n8n` este configurată să le trimită către n8n:
+
+```text
+100001
+100100–100110
+100112–100122
+100124
+100125
+```
+
+Exemple din set:
+
+| ID | Scenariu detectat |
+| --- | --- |
+| `100100` | Posibil brute force: 5 autentificări eșuate pentru același cont în 180 de secunde |
+| `100101` | Posibil password spraying: autentificări eșuate pe conturi diferite |
+| `100110` | Crearea unui task programat Windows |
+| `100121` | Ștergerea sau modificarea unui task programat Windows |
+
+Regulile includ metadate MITRE ATT&CK acolo unde au fost definite. Configurația completă a regulilor rămâne în mediul local și nu este publicată în acest repository.
 
 ## 🧰 Tehnologii
 
